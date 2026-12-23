@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bevásárlólista</title>
+<style>
+  body{font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:0 auto;padding:16px;background:#fafafa;color:#222}
+  h1{font-size:1.4rem;margin:8px 0 16px}
+  .person{background:#fff;border:1px solid #ddd;border-radius:10px;padding:12px;margin-bottom:14px}
+  .head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .head input[type=text]{flex:1;font-size:1.15rem;font-weight:bold;border:none;background:transparent;padding:4px}
+  .item{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #eee}
+  .item input[type=text]{flex:1;font-size:1rem;border:none;background:transparent;padding:4px}
+  .item.done input[type=text]{text-decoration:line-through;color:#999}
+  .item input[type=checkbox]{width:20px;height:20px}
+  .add{display:flex;gap:6px;margin-top:10px}
+  .add input,.newperson input{flex:1;padding:8px;font-size:1rem;border:1px solid #ccc;border-radius:6px}
+  button{cursor:pointer;padding:8px 12px;border:1px solid #ccc;border-radius:6px;background:#fff;font-size:1rem}
+  .del{border:none;background:none;color:#c00;padding:4px 6px}
+  .newperson{display:flex;gap:6px;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>Bevásárlólista</h1>
+<div id="app"></div>
+<div class="newperson">
+  <input id="newPerson" type="text" placeholder="Új név">
+  <button id="addPerson">+ Név</button>
+</div>
+
+<script>
+const KEY = 'bevasarlo-v1';
+let data = [];
+try {
+  data = JSON.parse(localStorage.getItem(KEY)) || [];
+} catch (e) { data = []; }
+if (!data.length) data = [{ name: 'Béla', items: [] }];
+
+const app = document.getElementById('app');
+
+function el(tag, attrs = {}, text) {
+  const e = document.createElement(tag);
+  for (const k in attrs) {
+    if (k === 'class') e.className = attrs[k];
+    else e[k] = attrs[k];
+  }
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+}
+
+function render() {
+  app.textContent = '';
+  data.forEach((p, pi) => {
+    const card = el('div', { class: 'person' });
+
+    const head = el('div', { class: 'head' });
+    const name = el('input', { type: 'text', value: p.name });
+    name.onchange = () => { p.name = name.value.trim() || 'Névtelen'; save(); render(); };
+    const delPerson = el('button', { class: 'del', title: 'Lista törlése' }, '✕');
+    delPerson.onclick = () => {
+      if (confirm('Törlöd ezt a listát?')) { data.splice(pi, 1); save(); render(); }
+    };
+    head.append(name, delPerson);
+    card.append(head);
+
+    p.items.forEach((it, ii) => {
+      const row = el('div', { class: 'item' + (it.done ? ' done' : '') });
+      const cb = el('input', { type: 'checkbox', title: 'Megvan' });
+      cb.checked = it.done;
+      cb.onchange = () => { it.done = cb.checked; save(); render(); };
+      const txt = el('input', { type: 'text', value: it.text });
+      txt.onchange = () => { it.text = txt.value.trim(); save(); render(); };
+      const del = el('button', { class: 'del', title: 'Tárgy törlése' }, '✕');
+      del.onclick = () => { p.items.splice(ii, 1); save(); render(); };
+      row.append(cb, txt, del);
+      card.append(row);
+    });
+
+    const add = el('div', { class: 'add' });
+    const inp = el('input', { type: 'text', placeholder: 'Új tárgy' });
+    const btn = el('button', {}, '+');
+    const doAdd = () => {
+      const v = inp.value.trim();
+      if (!v) return;
+      p.items.push({ text: v, done: false });
+      save(); render();
+    };
+    inp.onkeydown = e => { if (e.key === 'Enter') doAdd(); };
+    btn.onclick = doAdd;
+    add.append(inp, btn);
+    card.append(add);
+
+    app.append(card);
+  });
+}
+
+const newPerson = document.getElementById('newPerson');
+const addPerson = () => {
+  const v = newPerson.value.trim();
+  if (!v) return;
+  data.push({ name: v, items: [] });
+  newPerson.value = '';
+  save(); render();
+};
+document.getElementById('addPerson').onclick = addPerson;
+newPerson.onkeydown = e => { if (e.key === 'Enter') addPerson(); };
+
+render();
+</script>
+</body>
+</html>
